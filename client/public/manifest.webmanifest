@@ -1,0 +1,49 @@
+{
+  "name": "ClearPath — Accessible Navigation",
+  "short_name": "ClearPath",
+  "description": "Navigation without barriers. Your journey, your safety.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f8fb",
+  "theme_color": "#0b2239",
+  "categories": ["navigation", "travel", "accessibility", "health"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Plan a route",
+      "short_name": "Route",
+      "url": "/navigation"
+    },
+    {
+      "name": "Report a barrier",
+      "short_name": "Report",
+      "url": "/report"
+    },
+    {
+      "name": "Safety center",
+      "short_name": "Safety",
+      "url": "/safety"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 320" role="img" aria-label="Illustration of a powered wheelchair">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e4f7f2"/><stop offset="1" stop-color="#dbe9f6"/></linearGradient></defs>
+  <rect width="600" height="320" fill="url(#g)"/>
+  <rect x="200" y="95" width="180" height="115" rx="24" fill="#0b2239"/>
+  <rect x="220" y="115" width="140" height="65" rx="12" fill="#2dd4bf"/>
+  <circle cx="200" cy="230" r="48" fill="none" stroke="#0b2239" stroke-width="11"/>
+  <circle cx="400" cy="230" r="48" fill="none" stroke="#0b2239" stroke-width="11"/>
+  <path d="M200 210 H400" stroke="#0d9488" stroke-width="14"/>
+  <path d="M380 145 L420 145 L430 175" fill="none" stroke="#0b2239" stroke-width="9" stroke-linecap="round"/>
+  <circle cx="432" cy="178" r="10" fill="#ef4444"/>
+  <path d="M250 75 h80" stroke="#0d9488" stroke-width="8" stroke-linecap="round"/>
+</svg>

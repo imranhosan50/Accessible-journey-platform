@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 320" role="img" aria-label="Illustration of a sports wheelchair">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e8f6f5"/><stop offset="1" stop-color="#dbe8f7"/></linearGradient></defs>
+  <rect width="600" height="320" fill="url(#g)"/>
+  <circle cx="200" cy="215" r="62" fill="none" stroke="#0b2239" stroke-width="10" transform="rotate(-18 200 215)"/>
+  <circle cx="415" cy="228" r="34" fill="none" stroke="#0b2239" stroke-width="8"/>
+  <path d="M200 215 L286 145 L370 145" fill="none" stroke="#0b2239" stroke-width="10" stroke-linecap="round"/>
+  <path d="M286 145 L315 220 H415" fill="none" stroke="#0d9488" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M286 145 L276 90 H330" fill="none" stroke="#0b2239" stroke-width="9" stroke-linecap="round"/>
+  <path d="M468 120 a34 34 0 1 0 0 68 a34 34 0 1 0 0 -68" fill="none" stroke="#f59e0b" stroke-width="7"/>
+  <path d="M468 120 L468 188 M434 154 H502" stroke="#f59e0b" stroke-width="5"/>
+</svg>

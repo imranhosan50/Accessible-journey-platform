@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 320" role="img" aria-label="Illustration of a standing wheelchair">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e6f7f3"/><stop offset="1" stop-color="#d9e9f5"/></linearGradient></defs>
+  <rect width="600" height="320" fill="url(#g)"/>
+  <circle cx="215" cy="225" r="55" fill="none" stroke="#0b2239" stroke-width="9"/>
+  <circle cx="405" cy="235" r="38" fill="none" stroke="#0b2239" stroke-width="8"/>
+  <path d="M215 225 L295 150 L380 150" fill="none" stroke="#0b2239" stroke-width="10" stroke-linecap="round"/>
+  <path d="M295 150 L315 235 H405" fill="none" stroke="#0d9488" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M295 150 L275 85" stroke="#0b2239" stroke-width="9" stroke-linecap="round"/>
+  <circle cx="275" cy="66" r="18" fill="#0d9488"/>
+  <path d="M275 90 L275 150" stroke="#0b2239" stroke-width="9"/>
+  <path d="M340 150 L340 90" stroke="#2dd4bf" stroke-width="7" stroke-linecap="round"/>
+  <path d="M324 92 H356" stroke="#2dd4bf" stroke-width="7" stroke-linecap="round"/>
+</svg>

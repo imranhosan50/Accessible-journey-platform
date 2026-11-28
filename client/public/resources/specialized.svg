@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 320" role="img" aria-label="Illustration of a specialised wheelchair with custom seating">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#eaf6f4"/><stop offset="1" stop-color="#d8e7f4"/></linearGradient></defs>
+  <rect width="600" height="320" fill="url(#g)"/>
+  <circle cx="205" cy="210" r="58" fill="none" stroke="#0b2239" stroke-width="9"/>
+  <circle cx="400" cy="230" r="38" fill="none" stroke="#0b2239" stroke-width="8"/>
+  <path d="M205 210 L280 145 L360 145" fill="none" stroke="#0b2239" stroke-width="10" stroke-linecap="round"/>
+  <path d="M280 145 L310 222 H400" fill="none" stroke="#0d9488" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M280 145 L258 78 L322 92" fill="none" stroke="#0b2239" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M288 120 L330 132" stroke="#f59e0b" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="338" cy="95" r="10" fill="#0d9488"/>
+</svg>

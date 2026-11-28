@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 320" role="img" aria-label="Illustration of a manual wheelchair">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e7f7f4"/><stop offset="1" stop-color="#d7e9f3"/></linearGradient></defs>
+  <rect width="600" height="320" fill="url(#g)"/>
+  <circle cx="215" cy="205" r="72" fill="none" stroke="#0b2239" stroke-width="10"/>
+  <circle cx="215" cy="205" r="14" fill="#0d9488"/>
+  <circle cx="405" cy="230" r="38" fill="none" stroke="#0b2239" stroke-width="9"/>
+  <path d="M215 205 L280 135 L350 135" fill="none" stroke="#0b2239" stroke-width="12" stroke-linecap="round"/>
+  <path d="M280 135 L300 220 L405 230" fill="none" stroke="#0d9488" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M280 135 L262 80" stroke="#0b2239" stroke-width="12" stroke-linecap="round"/>
+  <path d="M262 80 L318 80" stroke="#0b2239" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="352" cy="118" r="11" fill="#0b2239"/>
+</svg>
