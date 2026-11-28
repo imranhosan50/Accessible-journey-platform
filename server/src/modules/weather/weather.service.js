@@ -6,13 +6,24 @@ import { store } from '../../repositories/store.js';
 const BASE = 'https://api.openweathermap.org/data/2.5';
 
 async function fetchJson(url) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(9000) });
+  let response;
+  try {
+    response = await fetch(url, { signal: AbortSignal.timeout(9000) });
+  } catch {
+    throw serviceUnavailable('The weather provider is unavailable right now.');
+  }
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    throw serviceUnavailable(body.message || 'The weather provider is unavailable right now.');
+    console.warn('[ClearPath] Weather request failed:', response.status, body.message || '');
+    throw serviceUnavailable('The weather provider is unavailable right now.');
   }
   return response.json();
 }
+
+const isoFromSeconds = (seconds) => {
+  const time = Number(seconds) * 1000;
+  return Number.isFinite(time) && time > 0 ? new Date(time).toISOString() : null;
+};
 
 function weatherSummary(item) {
   return {
@@ -25,7 +36,9 @@ function weatherSummary(item) {
 function buildForecast(list) {
   const byDay = new Map();
   for (const item of list || []) {
-    const day = new Date(item.dt * 1000).toISOString().slice(0, 10);
+    const timestamp = isoFromSeconds(item?.dt);
+    if (!timestamp || !item.main) continue;
+    const day = timestamp.slice(0, 10);
     const current = byDay.get(day) || {
       date: day,
       min: Infinity,
@@ -71,10 +84,10 @@ async function alertsFor(lat, lon) {
     return {
       available: true,
       items: (data.alerts || []).map((alert) => ({
-        event: alert.event,
-        start: new Date(alert.start * 1000).toISOString(),
-        end: new Date(alert.end * 1000).toISOString(),
-        description: alert.description
+        event: alert.event || 'Weather alert',
+        start: isoFromSeconds(alert.start),
+        end: isoFromSeconds(alert.end),
+        description: alert.description || ''
       }))
     };
   } catch (error) {
@@ -100,6 +113,11 @@ export async function getWeather(lat, lon) {
     return coords && haversineKm(point, coords) <= 3;
   });
 
+  const observedAt = isoFromSeconds(current.dt);
+  if (!observedAt || !current.main) {
+    throw serviceUnavailable('The weather provider returned incomplete data.');
+  }
+
   const advisory = [];
   const rainChance = Math.round((forecast.list?.[0]?.pop || 0) * 100);
   if (rainChance >= 50) advisory.push(`Rain chance is about ${rainChance}%. Allow extra time and check surfaces.`);
@@ -114,7 +132,7 @@ export async function getWeather(lat, lon) {
     live: true,
     status: 'live',
     source: 'OpenWeatherMap',
-    observedAt: new Date(current.dt * 1000).toISOString(),
+    observedAt,
     current: {
       temperature: Math.round(current.main?.temp ?? 0),
       feelsLike: Math.round(current.main?.feels_like ?? 0),

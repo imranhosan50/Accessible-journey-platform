@@ -1,4 +1,3 @@
-import { isProduction } from '../config/env.js';
 import { HttpError } from '../lib/HttpError.js';
 
 export function notFoundHandler(req, res) {
@@ -12,17 +11,36 @@ export function notFoundHandler(req, res) {
 
 export function errorHandler(error, _req, res, _next) {
   const known = error instanceof HttpError;
-  const status = known ? error.status : 500;
-  const code = known ? error.code : 'INTERNAL_ERROR';
+  const reported = Number(error?.status || error?.statusCode);
+  const status = known
+    ? error.status
+    : Number.isInteger(reported) && reported >= 400 && reported <= 599
+      ? reported
+      : 500;
 
-  if (!known) console.error('[ClearPath] Unhandled error:', error);
+  if (status >= 500 && !known) console.error('[ClearPath] Unhandled error:', error);
+
+  const code = known
+    ? error.code
+    : status === 413
+      ? 'PAYLOAD_TOO_LARGE'
+      : status === 400
+        ? 'BAD_REQUEST'
+        : 'INTERNAL_ERROR';
+
+  const message = known
+    ? error.message
+    : status === 413
+      ? 'The request is too large. Please use a smaller photo.'
+      : status === 400
+        ? 'The request could not be read. Check the data you sent.'
+        : 'Something went wrong. Please try again.';
 
   res.status(status).json({
     error: {
       code,
-      message: known ? error.message : 'Something went wrong. Please try again.',
-      details: known ? error.details : undefined,
-      stack: !isProduction && !known ? error.stack : undefined
+      message,
+      details: known ? error.details : undefined
     }
   });
 }

@@ -18,9 +18,10 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>
 );
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch((error) => {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch((error) => {
+      // Registration can fail in unsupported/dev contexts; keep it non-fatal.
       console.warn('[ClearPath] Service worker registration failed:', error);
     });
   });

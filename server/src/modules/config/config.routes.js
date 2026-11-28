@@ -13,7 +13,8 @@ router.get('/', (_req, res) => {
       },
       weather: { configured: Boolean(env.openWeatherApiKey), alertsConfigured: Boolean(env.openWeatherOneCallEnabled) },
       ai: { configured: env.aiProvider !== 'none' && Boolean(env.aiApiUrl) },
-      voice: { browserApi: true, cloudProviderConfigured: env.voiceProvider !== 'none' },
+      // No cloud speech provider is wired up; only the browser Web Speech API is available.
+      voice: { browserApi: true, cloudProviderConfigured: false },
       webPush: { configured: Boolean(env.webPushPublicKey), publicKey: env.webPushPublicKey || null }
     },
     dataStore: env.mongodbUri ? 'mongodb' : 'local-json-development',

@@ -24,9 +24,12 @@ export function SettingsPage() {
   const update = (key: keyof Preferences, value: boolean) => setDraft({ ...draft, [key]: value });
 
   const save = async () => {
+    const previousPreferences = preferences;
+    const previousLanguage = language;
     setSaving(true);
     setError(null);
     setPreferences(draft);
+    setLanguage(draft.language);
     try {
       if (user) {
         await savePreferences(draft);
@@ -35,6 +38,10 @@ export function SettingsPage() {
         notify('Preferences saved on this device.', 'success');
       }
     } catch (caught) {
+      // Do not keep local changes that were not saved to the account.
+      setLanguage(previousLanguage);
+      setPreferences(previousPreferences);
+      setDraft(previousPreferences);
       setError(caught instanceof Error ? caught.message : 'Preferences could not be saved.');
     } finally {
       setSaving(false);
@@ -66,8 +73,8 @@ export function SettingsPage() {
               </select>
             </Field>
             <Toggle label="Reduce motion" description="Minimise transitions and animations." checked={reduceMotion} onChange={setReduceMotion} />
-            <Field label="Language">
-              <select className="select" value={language} onChange={(event) => setLanguage(event.target.value as 'en' | 'bn')}>
+            <Field label="Language" hint="Applied when you save these preferences.">
+              <select className="select" value={draft.language} onChange={(event) => setDraft({ ...draft, language: event.target.value as 'en' | 'bn' })}>
                 <option value="en">English</option>
                 <option value="bn">বাংলা</option>
               </select>

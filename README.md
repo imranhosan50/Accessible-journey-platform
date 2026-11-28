@@ -377,3 +377,44 @@ Images are generic illustrations, not product photographs. Dimensions, battery r
 - Maintain keyboard access, contrast and screen-reader semantics.
 - Update this README whenever a phase changes status.
 # Accessible-journey-platform
+
+---
+
+## Deployment
+
+**Render is the primary deployment target.** A single Render Web Service runs one Node process: the Express API serves the built Vite client from `client/dist` (with SPA fallback) on the same origin as the API. Node 22 is pinned in [`.nvmrc`](.nvmrc).
+
+> This section documents how to deploy; it does **not** mean a deployment has been performed or verified here. Render generates the live URL only after the service is deployed — use that real URL and test it there. No URL is assumed or invented here.
+
+- **Full manual steps, environment variables and troubleshooting:** [DEPLOYMENT.md](DEPLOYMENT.md)
+- **Optional Render Blueprint:** [`render.yaml`](render.yaml)
+
+### Key settings
+
+| Field | Value |
+| --- | --- |
+| Build Command | `npm install && npm run build` |
+| Start Command | `npm start` |
+| Health Check Path | `/api/health` |
+| Runtime / Plan | Node / Free or Starter |
+
+### Required production configuration
+
+- `NODE_ENV=production` and `TRUST_PROXY=1`.
+- `JWT_SECRET` — unique random value of at least 32 characters with no placeholder words; generate with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
+- `MONGODB_URI` — required for persistence. `ALLOW_JSON_STORE=true` is allowed only as a temporary single-instance preview.
+- `CLIENT_URL` — the **exact** URL Render assigns after deploy, with explicit origins only (no wildcards). Replace the placeholder in `render.yaml` after the first deploy and redeploy.
+- `VITE_API_URL` — leave **empty** for this same-origin deployment; set it only for a split client/API deployment (read at build time).
+
+Optional integrations (Google Maps, OpenWeatherMap, AI provider, web push) need real keys; missing keys are reported honestly as unavailable. Render's filesystem is ephemeral, so photos stored in `server/uploads` are temporary — persistent photo storage needs a mounted volume or object storage.
+
+### Optional local production smoke test
+
+Set the production variables locally first, then:
+
+```bash
+npm run build && npm start   # terminal 1 — leave running
+npm run smoke                # terminal 2
+```
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the exact Render steps and live verification checklist.

@@ -53,6 +53,7 @@ export async function analyzeImage(input) {
       }))
     };
   } catch (error) {
-    throw serviceUnavailable(`Analysis failed: ${error.message}`);
+    console.error('[ClearPath] Image analysis provider failed:', error);
+    throw serviceUnavailable('The image-analysis provider could not complete the request.');
   }
 }

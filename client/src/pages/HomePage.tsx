@@ -14,6 +14,7 @@ import {
 import { api } from '../lib/api';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
+import { useSpeech } from '../hooks/useSpeech';
 import { Badge, Card, SectionHeader, StatePanel, Stat } from '../components/ui';
 import type { AppNotification, Report } from '../types';
 
@@ -27,8 +28,9 @@ const quickActions = [
 ];
 
 export function HomePage() {
-  const { config, online } = useApp();
+  const { config, configError, online } = useApp();
   const { user } = useAuth();
+  const speech = useSpeech();
   const [reports, setReports] = useState<Report[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,13 +72,20 @@ export function HomePage() {
         <StatePanel kind="info" title="Offline mode" description="Live data is not being displayed as current. Reconnect to refresh maps, weather and reports." />
       )}
 
+      {configError && (
+        <StatePanel
+          kind="error"
+          title="Server configuration could not be loaded"
+          description={`${configError} Integration badges below may be incomplete until the server is reachable.`}
+        />
+      )}
       {error && <StatePanel kind="error" title="Some data is unavailable" description={error} />}
 
       <div className="grid grid-4">
         <Card><Stat icon={<AlertTriangle size={20} />} label="Community reports" value={loading ? '—' : reports.length} note="Stored reports in this environment" /></Card>
         <Card><Stat icon={<ShieldCheck size={20} />} label="Verified reports" value={loading ? '—' : verified} note="Reviewed by a moderator" /></Card>
         <Card><Stat icon={<MapPin size={20} />} label="Awaiting review" value={loading ? '—' : pending} note="Unverified conditions" /></Card>
-        <Card><Stat icon={<CloudSun size={20} />} label="Live weather" value={config?.integrations.weather.configured ? 'Connected' : 'Not configured'} note={config?.integrations.weather.configured ? 'OpenWeatherMap' : 'Add server API key'} /></Card>
+        <Card><Stat icon={<CloudSun size={20} />} label="Weather API" value={config?.integrations.weather.configured ? 'Key configured' : 'Not configured'} note={config?.integrations.weather.configured ? 'Live values require a successful request' : 'Add server API key'} /></Card>
       </div>
 
       <section>
@@ -129,7 +138,12 @@ export function HomePage() {
               <div className="list-item"><div><strong>Google Maps</strong><p>Directions and interactive map</p></div><Badge tone={config?.integrations.googleMaps.configured ? 'green' : 'neutral'}>{config?.integrations.googleMaps.configured ? 'Configured' : 'Setup needed'}</Badge></div>
               <div className="list-item"><div><strong>Weather API</strong><p>Current conditions and forecast</p></div><Badge tone={config?.integrations.weather.configured ? 'green' : 'neutral'}>{config?.integrations.weather.configured ? 'Configured' : 'Setup needed'}</Badge></div>
               <div className="list-item"><div><strong>AI road detection</strong><p>Requires a tested model or API</p></div><Badge tone={config?.integrations.ai.configured ? 'green' : 'neutral'}>{config?.integrations.ai.configured ? 'Configured' : 'Planned'}</Badge></div>
-              <div className="list-item"><div><strong>Voice assistant</strong><p>Browser Web Speech API where supported</p></div><Badge tone="teal">Available locally</Badge></div>
+              <div className="list-item">
+                <div><strong>Voice assistant</strong><p>Browser Web Speech API where supported</p></div>
+                <Badge tone={speech.support.recognitionAvailable && speech.support.synthesisAvailable ? 'teal' : 'amber'}>
+                  {speech.support.recognitionAvailable && speech.support.synthesisAvailable ? 'Available locally' : 'Limited in this browser'}
+                </Badge>
+              </div>
             </div>
           </Card>
 

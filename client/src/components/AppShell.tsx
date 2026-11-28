@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -67,8 +67,32 @@ export function AppShell() {
   const location = useLocation();
   const { theme, setTheme, online, toasts, dismissToast, config } = useApp();
   const { user } = useAuth();
+  const menuRef = useRef<HTMLButtonElement | null>(null);
+  const sidebarRef = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
 
   useEffect(() => setOpen(false), [location.pathname]);
+
+  useEffect(() => {
+    if (open) {
+      sidebarRef.current?.focus();
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+      if (wasOpen.current) menuRef.current?.focus();
+    }
+    wasOpen.current = open;
+    return () => { document.body.style.overflow = ''; };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [open]);
 
   const liveIntegrations = config
     ? [config.integrations.googleMaps.configured, config.integrations.weather.configured].filter(Boolean).length
@@ -76,11 +100,15 @@ export function AppShell() {
 
   return (
     <div className="app-shell">
-      <a className="skip-link" href="#main-content">Skip to navigation</a>
-
       {open && <button className="sidebar-scrim" aria-label="Close navigation" onClick={() => setOpen(false)} />}
 
-      <aside className={`sidebar ${open ? 'open' : ''}`} aria-label="Main navigation">
+      <aside
+        id="main-navigation"
+        ref={sidebarRef}
+        tabIndex={-1}
+        className={`sidebar ${open ? 'open' : ''}`}
+        aria-label="Main navigation"
+      >
         <div className="brand-row">
           <Link to="/" className="brand" onClick={() => setOpen(false)}>
             <span className="brand-mark" aria-hidden="true"><PersonStanding size={22} /></span>
@@ -122,7 +150,14 @@ export function AppShell() {
 
       <div className="main-column">
         <header className="topbar">
-          <button className="icon-button menu-button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open}>
+          <button
+            ref={menuRef}
+            className="icon-button menu-button"
+            onClick={() => setOpen(true)}
+            aria-label="Open menu"
+            aria-controls="main-navigation"
+            aria-expanded={open}
+          >
             <Menu size={22} />
           </button>
           <div className="topbar-title">

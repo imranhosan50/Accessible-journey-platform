@@ -21,21 +21,41 @@ type GoogleMap = {
   fitBounds: (bounds: GoogleBounds) => void;
 };
 
-type GoogleBounds = { extend: (point: Coordinates) => void };
+type GoogleBounds = {
+  extend: (point: Coordinates) => void;
+  isEmpty: () => boolean;
+};
+
+type GoogleOverlay = { setMap: (map: GoogleMap | null) => void };
+type GoogleListener = { remove: () => void };
 
 type GoogleMapsSdk = {
-  Map: new (element: HTMLElement, options: { center: Coordinates; zoom: number; disableDefaultUI?: boolean }) => GoogleMap;
-  Marker: new (options: { map: GoogleMap; position: Coordinates; title?: string; icon?: string }) => unknown;
-  Polyline: new (options: { map: GoogleMap; path: Coordinates[]; strokeColor: string; strokeOpacity: number; strokeWeight: number }) => unknown;
+  Map: new (element: HTMLElement, options: {
+    center: Coordinates;
+    zoom: number;
+    disableDefaultUI?: boolean;
+  }) => GoogleMap;
+  Marker: new (options: { map: GoogleMap; position: Coordinates; title?: string; icon?: string }) => GoogleOverlay;
+  Polyline: new (options: {
+    map: GoogleMap;
+    path: Coordinates[];
+    strokeColor: string;
+    strokeOpacity: number;
+    strokeWeight: number;
+  }) => GoogleOverlay;
   LatLngBounds: new () => GoogleBounds;
-  InfoWindow: new (options: { content: string }) => { open: (map: GoogleMap, marker: unknown) => void };
-  event: { addListener: (marker: unknown, event: string, handler: () => void) => void };
+  InfoWindow: new (options: { content: string }) => { open: (map: GoogleMap, marker: GoogleOverlay) => void };
+  event: {
+    addListener: (marker: GoogleOverlay, event: string, handler: () => void) => GoogleListener;
+  };
 };
 
 declare global {
   interface Window { google?: { maps: GoogleMapsSdk } }
 }
 
+// A rejected script promise must not permanently disable the map after a
+// temporary network failure, so the loader is reset when loading fails.
 let loader: Promise<void> | null = null;
 
 function loadGoogleMaps(key: string) {
@@ -46,8 +66,11 @@ function loadGoogleMaps(key: string) {
       script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly`;
       script.async = true;
       script.onload = () => resolve();
-      script.onerror = () => reject(new Error('Google Maps could not be loaded.'));
+      script.onerror = () => reject(new Error('Google Maps could not be loaded. Check the browser key and your connection.'));
       document.head.appendChild(script);
+    }).catch((error: unknown) => {
+      loader = null;
+      throw error;
     });
   }
   return loader;
@@ -68,62 +91,116 @@ export function MapPanel({
   const { config, online } = useApp();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<GoogleMap | null>(null);
+  const overlaysRef = useRef<GoogleOverlay[]>([]);
+  const listenersRef = useRef<GoogleListener[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   const key = config?.integrations.googleMaps.browserKey;
   const fallbackCenter = destination || userLocation || center || reports.find((r) => r.location.coordinates)?.location.coordinates;
+  const fallbackLat = fallbackCenter?.lat;
+  const fallbackLng = fallbackCenter?.lng;
 
+  // Create the map once per configuration. Overlays are managed separately so
+  // route selection never leaks a second map instance or stale listeners.
   useEffect(() => {
     if (!key || !online || !containerRef.current) return;
     let cancelled = false;
+    setLoadError(null);
+    setMapReady(false);
+
     loadGoogleMaps(key)
       .then(() => {
-        if (cancelled || !containerRef.current || !window.google) return;
+        if (cancelled || !containerRef.current || !window.google?.maps) return;
         const maps = window.google.maps;
-        const map = new maps.Map(containerRef.current, {
+        mapRef.current = new maps.Map(containerRef.current, {
           center: fallbackCenter || { lat: 20, lng: 0 },
           zoom: fallbackCenter ? 13 : 2,
           disableDefaultUI: false
         });
-        mapRef.current = map;
-        const bounds = new maps.LatLngBounds();
-
-        if (userLocation) {
-          const marker = new maps.Marker({ map, position: userLocation, title: 'Your current location' });
-          maps.event.addListener(marker, 'click', () => new maps.InfoWindow({ content: 'Your current location (browser GPS)' }).open(map, marker));
-          bounds.extend(userLocation);
-        }
-        if (destination) {
-          const marker = new maps.Marker({ map, position: destination, title: destinationLabel || 'Destination' });
-          maps.event.addListener(marker, 'click', () => new maps.InfoWindow({ content: escapeHtml(destinationLabel || 'Destination') }).open(map, marker));
-          bounds.extend(destination);
-        }
-        reports.forEach((report) => {
-          const point = report.location.coordinates;
-          if (!point) return;
-          const marker = new maps.Marker({ map, position: point, title: report.description.slice(0, 80) });
-          maps.event.addListener(marker, 'click', () => new maps.InfoWindow({
-            content: `<strong>${escapeHtml(report.category.replaceAll('_', ' '))}</strong><br>${escapeHtml(report.status)}: ${escapeHtml(report.description.slice(0, 160))}`
-          }).open(map, marker));
-          bounds.extend(point);
-        });
-        if (polyline) {
-          const path = decodePolyline(polyline);
-          if (path.length) {
-            new maps.Polyline({ map, path, strokeColor: '#0d9488', strokeOpacity: 0.9, strokeWeight: 5 });
-            path.forEach((point) => bounds.extend(point));
-          }
-        }
-        if (userLocation || destination || reports.length || polyline) map.fitBounds(bounds);
+        setMapReady(true);
       })
-      .catch((error: Error) => setLoadError(error.message));
+      .catch((error: Error) => {
+        if (!cancelled) setLoadError(error.message);
+      });
 
-    return () => { cancelled = true; };
-  }, [key, online, fallbackCenter?.lat, fallbackCenter?.lng, polyline, reports.length, destinationLabel]);
+    return () => {
+      cancelled = true;
+      listenersRef.current.forEach((listener) => listener.remove());
+      overlaysRef.current.forEach((overlay) => overlay.setMap(null));
+      listenersRef.current = [];
+      overlaysRef.current = [];
+      if (containerRef.current) containerRef.current.replaceChildren();
+      mapRef.current = null;
+      setMapReady(false);
+    };
+    // fallbackLat/Lng are used only for the initial centre.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, online, retry]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const maps = window.google?.maps;
+    if (!mapReady || !map || !maps) return;
+
+    listenersRef.current.forEach((listener) => listener.remove());
+    overlaysRef.current.forEach((overlay) => overlay.setMap(null));
+    listenersRef.current = [];
+    overlaysRef.current = [];
+
+    const bounds = new maps.LatLngBounds();
+    const addMarker = (position: Coordinates, title: string, content: string) => {
+      const marker = new maps.Marker({ map, position, title });
+      overlaysRef.current.push(marker);
+      const listener = maps.event.addListener(marker, 'click', () => {
+        new maps.InfoWindow({ content }).open(map, marker);
+      });
+      listenersRef.current.push(listener);
+      bounds.extend(position);
+    };
+
+    if (userLocation) addMarker(userLocation, 'Your current location', 'Your current location (browser GPS)');
+    if (destination) {
+      addMarker(destination, destinationLabel || 'Destination', escapeHtml(destinationLabel || 'Destination'));
+    }
+    reports.forEach((report) => {
+      const point = report.location?.coordinates;
+      if (!point) return;
+      addMarker(
+        point,
+        report.description.slice(0, 80),
+        `<strong>${escapeHtml(report.category.replaceAll('_', ' '))}</strong><br>${escapeHtml(report.status)}: ${escapeHtml(report.description.slice(0, 160))}`
+      );
+    });
+
+    if (polyline) {
+      const path = decodePolyline(polyline);
+      if (path.length) {
+        overlaysRef.current.push(new maps.Polyline({
+          map,
+          path,
+          strokeColor: '#0d9488',
+          strokeOpacity: 0.9,
+          strokeWeight: 5
+        }));
+        path.forEach((point) => bounds.extend(point));
+      }
+    }
+
+    if (!bounds.isEmpty()) map.fitBounds(bounds);
+    else if (fallbackLat !== undefined && fallbackLng !== undefined) {
+      map.setCenter({ lat: fallbackLat, lng: fallbackLng });
+    }
+  }, [mapReady, polyline, reports, userLocation, destination, destinationLabel, fallbackLat, fallbackLng]);
 
   if (!online) {
     return (
-      <StatePanel kind="info" title="Map is unavailable offline" description="Live map tiles and route data require an internet connection. Nothing on this screen represents a current journey." />
+      <StatePanel
+        kind="info"
+        title="Map is unavailable offline"
+        description="Live map tiles and route data require an internet connection. Nothing on this screen represents a current journey."
+      />
     );
   }
 
@@ -143,13 +220,33 @@ export function MapPanel({
   }
 
   if (loadError) {
-    return <StatePanel kind="error" title="Map could not be loaded" description={loadError} />;
+    return (
+      <StatePanel
+        kind="error"
+        title="Map could not be loaded"
+        description={loadError}
+        action={<button className="btn btn-primary btn-sm" onClick={() => setRetry((value) => value + 1)}>Try again</button>}
+      />
+    );
   }
+
+  const markerLabels = [
+    ...(userLocation ? ['Your current location'] : []),
+    ...(destination ? [destinationLabel || 'Destination'] : []),
+    ...reports.filter((report) => report.location?.coordinates).map((report) => `${report.category.replaceAll('_', ' ')}: ${report.description.slice(0, 90)}`)
+  ];
 
   return (
     <div className="map-wrap">
-      <div ref={containerRef} className="google-map" style={{ height }} role="application" aria-label="Interactive Google Map" />
+      <div ref={containerRef} className="google-map" style={{ height }} role="region" aria-label="Interactive Google Map" />
       <p className="map-caption"><MapPinned size={14} /> Map data © Google. Markers reflect available reports and your browser location only.</p>
+      <div className="list" aria-label="Text alternative for map markers">
+        {markerLabels.length === 0 ? (
+          <p className="muted small">No markers are currently available.</p>
+        ) : markerLabels.map((label, index) => (
+          <div className="list-item" key={`${label}-${index}`}><span>{label}</span></div>
+        ))}
+      </div>
     </div>
   );
 }

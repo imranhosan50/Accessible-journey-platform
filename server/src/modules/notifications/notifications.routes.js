@@ -3,6 +3,7 @@ import { asyncHandler } from '../../lib/asyncHandler.js';
 import { validate } from '../../middleware/validate.js';
 import { optionalAuth, requireAuth, requireModerator } from '../../middleware/auth.js';
 import { env } from '../../config/env.js';
+import { writeLimiter } from '../../middleware/rateLimit.js';
 import {
   createNotificationSchema,
   subscribeSchema,
@@ -24,11 +25,11 @@ router.patch('/:id/read', requireAuth, asyncHandler(async (req, res) => {
   res.json({ notification });
 }));
 
-router.post('/', requireAuth, requireModerator, validate(createNotificationSchema), asyncHandler(async (req, res) => {
+router.post('/', requireAuth, requireModerator, writeLimiter, validate(createNotificationSchema), asyncHandler(async (req, res) => {
   res.status(201).json({ notification: await createNotification(req.validated.body) });
 }));
 
-router.post('/subscribe', requireAuth, validate(subscribeSchema), asyncHandler(async (req, res) => {
+router.post('/subscribe', requireAuth, writeLimiter, validate(subscribeSchema), asyncHandler(async (req, res) => {
   if (!env.webPushPublicKey) {
     return res.status(501).json({
       error: { code: 'NOT_CONFIGURED', message: 'Web push is not configured. Set WEB_PUSH_PUBLIC_KEY to activate subscriptions.' }

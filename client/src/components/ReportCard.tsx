@@ -51,6 +51,7 @@ export function ReportCard({
               key={status}
               type="button"
               className={`chip-button ${report.status === status ? 'selected' : ''}`}
+              aria-pressed={report.status === status}
               disabled={busy || report.status === status}
               onClick={() => onStatusChange?.(status)}
             >

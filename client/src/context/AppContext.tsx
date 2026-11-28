@@ -31,10 +31,18 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 const stored = <T,>(key: string, fallback: T): T => {
   try {
-    const value = localStorage.getItem(key);
+    const value = window.localStorage.getItem(key);
     return value ? (JSON.parse(value) as T) : fallback;
   } catch {
     return fallback;
+  }
+};
+
+const persist = (key: string, value: unknown) => {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage may be unavailable; settings still work for this session.
   }
 };
 
@@ -46,7 +54,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ...DEFAULT_PREFERENCES,
     ...stored<Partial<Preferences>>('clearpath_preferences', {})
   }));
-  const [language, setLanguage] = useState<'en' | 'bn'>(() => stored<'en' | 'bn'>('clearpath_language', 'en'));
+  const [language, setLanguage] = useState<'en' | 'bn'>(() => {
+    const savedPreferences = stored<Partial<Preferences>>('clearpath_preferences', {});
+    return stored<'en' | 'bn'>('clearpath_language', savedPreferences.language || 'en');
+  });
   const [config, setConfig] = useState<IntegrationConfig | null>(null);
   const [configError, setConfigError] = useState<string | null>(null);
   const [online, setOnline] = useState(() => navigator.onLine);
@@ -55,26 +66,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem('clearpath_theme', JSON.stringify(theme));
+    persist('clearpath_theme', theme);
   }, [theme]);
 
   useEffect(() => {
     document.documentElement.dataset.fontScale = fontScale;
-    localStorage.setItem('clearpath_font', JSON.stringify(fontScale));
+    persist('clearpath_font', fontScale);
   }, [fontScale]);
 
   useEffect(() => {
     document.documentElement.dataset.reduceMotion = String(reduceMotion);
-    localStorage.setItem('clearpath_motion', JSON.stringify(reduceMotion));
+    persist('clearpath_motion', reduceMotion);
   }, [reduceMotion]);
 
   useEffect(() => {
-    localStorage.setItem('clearpath_preferences', JSON.stringify(preferences));
+    persist('clearpath_preferences', preferences);
   }, [preferences]);
 
   useEffect(() => {
     document.documentElement.lang = language;
-    localStorage.setItem('clearpath_language', JSON.stringify(language));
+    persist('clearpath_language', language);
   }, [language]);
 
   useEffect(() => {
@@ -94,6 +105,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Keep the session language and the saved route preferences in sync so a
+  // language change is included when preferences are saved to an account.
+  const updateLanguage = useCallback((next: 'en' | 'bn') => {
+    setLanguage(next);
+    setPreferences((current) => ({ ...current, language: next }));
+  }, []);
+
   const dismissToast = useCallback((id: number) => {
     setToasts((current) => current.filter((toast) => toast.id !== id));
   }, []);
@@ -106,10 +124,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ({
     theme, setTheme, fontScale, setFontScale, reduceMotion, setReduceMotion,
-    preferences, setPreferences, language, setLanguage, config, configError,
+    preferences, setPreferences, language, setLanguage: updateLanguage, config, configError,
     online, toasts, notify, dismissToast
   }), [
-    theme, fontScale, reduceMotion, preferences, language, config, configError,
+    theme, fontScale, reduceMotion, preferences, language, updateLanguage, config, configError,
     online, toasts, notify, dismissToast
   ]);
 

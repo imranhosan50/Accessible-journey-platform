@@ -1,10 +1,20 @@
 import mongoose from 'mongoose';
+import { conflict } from '../lib/HttpError.js';
 
 const toPlain = (doc) => {
   if (!doc) return null;
   const value = doc.toObject({ virtuals: true });
   value.id = value.id || value._id?.toString();
   return value;
+};
+
+const hasValidId = (id) => typeof id === 'string' && mongoose.isValidObjectId(id);
+
+const notificationView = (doc, userId) => {
+  const note = toPlain(doc);
+  if (!note) return null;
+  if (userId && !note.userId) note.read = Boolean(note.readBy?.includes(userId));
+  return note;
 };
 
 export async function createMongoStore(uri) {
@@ -48,6 +58,7 @@ export async function createMongoStore(uri) {
     body: { type: String, required: true },
     isDemo: { type: Boolean, default: false },
     read: { type: Boolean, default: false },
+    readBy: { type: [String], default: [] },
     data: { type: mongoose.Schema.Types.Mixed, default: {} }
   }, { timestamps: true, virtuals: true }));
 
@@ -56,16 +67,21 @@ export async function createMongoStore(uri) {
     subscription: { type: mongoose.Schema.Types.Mixed, required: true }
   }, { timestamps: true }));
 
-  const reportShape = (report) => ({
-    ...toPlain(report),
-    location: {
-      address: report.address || '',
-      coordinates:
-        Number.isFinite(report.lat) && Number.isFinite(report.lng)
-          ? { lat: report.lat, lng: report.lng }
-          : null
-    }
-  });
+  const reportShape = (report) => {
+    const plain = toPlain(report);
+    if (!plain) return null;
+    const { reporterId: _reporterId, verifiedBy: _verifiedBy, ...publicReport } = plain;
+    return {
+      ...publicReport,
+      location: {
+        address: report.address || '',
+        coordinates:
+          Number.isFinite(report.lat) && Number.isFinite(report.lng)
+            ? { lat: report.lat, lng: report.lng }
+            : null
+      }
+    };
+  };
 
   return {
     kind: 'mongodb',
@@ -73,19 +89,26 @@ export async function createMongoStore(uri) {
       return toPlain(await User.findOne({ email: email.toLowerCase() }));
     },
     async findUserById(id) {
+      if (!hasValidId(id)) return null;
       return toPlain(await User.findById(id));
     },
     async createUser(user) {
-      const doc = await User.create({
-        name: user.name,
-        email: user.email,
-        passwordHash: user.passwordHash,
-        role: user.role,
-        preferences: user.preferences
-      });
-      return toPlain(doc);
+      try {
+        const doc = await User.create({
+          name: user.name,
+          email: user.email,
+          passwordHash: user.passwordHash,
+          role: user.role,
+          preferences: user.preferences
+        });
+        return toPlain(doc);
+      } catch (error) {
+        if (error?.code === 11000) throw conflict('An account with that email already exists.');
+        throw error;
+      }
     },
     async updateUser(id, patch) {
+      if (!hasValidId(id)) return null;
       return toPlain(await User.findByIdAndUpdate(id, patch, { new: true, runValidators: true }));
     },
     async listReports(filters = {}) {
@@ -97,8 +120,13 @@ export async function createMongoStore(uri) {
       return (await queryBuilder).map(reportShape);
     },
     async findReportById(id) {
-      const report = await Report.findById(id);
-      return report ? reportShape(report) : null;
+      if (!hasValidId(id)) return null;
+      return reportShape(await Report.findById(id));
+    },
+    // Internal use only: includes the reporter id for notification targeting.
+    async findReportForUpdate(id) {
+      if (!hasValidId(id)) return null;
+      return toPlain(await Report.findById(id));
     },
     async createReport(report) {
       const coords = report.location?.coordinates;
@@ -117,6 +145,7 @@ export async function createMongoStore(uri) {
       return reportShape(doc);
     },
     async updateReport(id, patch) {
+      if (!hasValidId(id)) return null;
       const mongoPatch = { ...patch };
       if (patch.location) {
         mongoPatch.address = patch.location.address;
@@ -125,22 +154,23 @@ export async function createMongoStore(uri) {
         delete mongoPatch.location;
       }
       const report = await Report.findByIdAndUpdate(id, mongoPatch, { new: true, runValidators: true });
-      return report ? reportShape(report) : null;
+      return reportShape(report);
     },
     async listNotifications({ userId } = {}) {
       const query = userId ? { $or: [{ userId }, { userId: null }] } : { userId: null };
-      return (await Notification.find(query).sort({ createdAt: -1 })).map(toPlain);
+      return (await Notification.find(query).sort({ createdAt: -1 })).map((note) => notificationView(note, userId));
     },
     async createNotification(notification) {
-      return toPlain(await Notification.create(notification));
+      return notificationView(await Notification.create(notification), notification.userId || null);
     },
     async markNotificationRead(id, userId) {
-      return toPlain(
-        await Notification.findOneAndUpdate(
-          { _id: id, $or: [{ userId }, { userId: null }] },
-          { read: true },
-          { new: true }
-        )
+      if (!hasValidId(id)) return null;
+      const note = await Notification.findOne({ _id: id, $or: [{ userId }, { userId: null }] });
+      if (!note) return null;
+      const update = note.userId ? { read: true } : { $addToSet: { readBy: userId } };
+      return notificationView(
+        await Notification.findByIdAndUpdate(id, update, { new: true }),
+        userId
       );
     },
     async subscribePush(userId, subscription) {

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { asyncHandler } from '../../lib/asyncHandler.js';
 import { validate } from '../../middleware/validate.js';
 import { optionalAuth, requireAuth, requireModerator } from '../../middleware/auth.js';
+import { writeLimiter } from '../../middleware/rateLimit.js';
 import {
   createReportSchema,
   listReportsSchema,
@@ -22,12 +23,12 @@ router.get('/:id', asyncHandler(async (req, res) => {
   res.json({ report: await getReport(req.params.id) });
 }));
 
-router.post('/', optionalAuth, validate(createReportSchema), asyncHandler(async (req, res) => {
+router.post('/', writeLimiter, optionalAuth, validate(createReportSchema), asyncHandler(async (req, res) => {
   const report = await createReport(req.validated.body, req.user);
   res.status(201).json({ report });
 }));
 
-router.patch('/:id/status', requireAuth, requireModerator, validate(statusSchema), asyncHandler(async (req, res) => {
+router.patch('/:id/status', requireAuth, requireModerator, writeLimiter, validate(statusSchema), asyncHandler(async (req, res) => {
   const report = await updateReportStatus(req.params.id, req.validated.body.status, req.user.id);
   res.json({ report });
 }));

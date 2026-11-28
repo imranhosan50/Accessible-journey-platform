@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 type RecognitionInstance = {
   lang: string;
@@ -48,31 +48,55 @@ export function useSpeech() {
     };
     instance.onerror = (event) => {
       setError(`Speech recognition error: ${event.error}.`);
+      recognition.current = null;
       setListening(false);
     };
-    instance.onend = () => setListening(false);
+    instance.onend = () => {
+      recognition.current = null;
+      setListening(false);
+    };
     recognition.current = instance;
     setListening(true);
     instance.start();
   }, []);
 
   const stop = useCallback(() => {
-    recognition.current?.stop();
+    const instance = recognition.current;
+    recognition.current = null;
+    instance?.stop();
     setListening(false);
   }, []);
 
   const speak = useCallback((text: string, lang: 'en' | 'bn') => {
-    if (!synthesisAvailable) {
+    if (!synthesisAvailable || typeof SpeechSynthesisUtterance === 'undefined') {
       setError('Speech synthesis is not available in this browser.');
       return;
     }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = lang === 'bn' ? 'bn-BD' : 'en-US';
-    utterance.rate = 0.95;
-    utterance.onstart = () => setError(null);
-    window.speechSynthesis.speak(utterance);
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = lang === 'bn' ? 'bn-BD' : 'en-US';
+      utterance.rate = 0.95;
+      utterance.onstart = () => setError(null);
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      setError('Speech synthesis could not be started in this browser.');
+    }
   }, [synthesisAvailable]);
+
+  useEffect(() => () => {
+    const instance = recognition.current;
+    if (instance) {
+      instance.onresult = null;
+      instance.onerror = null;
+      instance.onend = null;
+      try { instance.stop(); } catch { /* Already stopped. */ }
+      recognition.current = null;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch { /* Nothing to cancel. */ }
+    }
+  }, []);
 
   const support = useMemo(() => ({ recognitionAvailable, synthesisAvailable }), [recognitionAvailable, synthesisAvailable]);
 

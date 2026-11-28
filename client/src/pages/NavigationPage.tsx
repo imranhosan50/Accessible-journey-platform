@@ -142,6 +142,7 @@ export function NavigationPage() {
                       type="button"
                       key={item.id}
                       className={`list-item ${selectedRoute === index ? 'selected' : ''}`}
+                      aria-pressed={selectedRoute === index}
                       onClick={() => setSelectedRoute(index)}
                       style={{ width: '100%', textAlign: 'left', cursor: 'pointer' }}
                     >

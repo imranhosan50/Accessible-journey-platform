@@ -14,10 +14,12 @@
     "dev:client": "npm run dev -w client",
     "build": "npm run build -w client",
     "start": "npm run start -w server",
-    "check": "npm run check -w client && npm run check -w server"
+    "check": "npm run check -w client && npm run check -w server",
+    "smoke": "node scripts/smoke-test.mjs"
   },
   "devDependencies": {
-    "concurrently": "^9.2.1"
+    "concurrently": "^9.2.1",
+    "rollup": "npm:@rollup/wasm-node@^4.68.9"
   },
   "engines": {
     "node": ">=20.19.0"

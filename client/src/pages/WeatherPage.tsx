@@ -51,18 +51,27 @@ export function WeatherPage() {
   };
 
   useEffect(() => {
-    if (!pendingLocationLoad || !geo.position) return;
+    if (!pendingLocationLoad) return;
+    if (geo.error) {
+      setPendingLocationLoad(false);
+      return;
+    }
+    if (!geo.position) return;
     setPendingLocationLoad(false);
     setLat(geo.position.lat.toFixed(5));
     setLng(geo.position.lng.toFixed(5));
     void load(geo.position.lat, geo.position.lng);
-  }, [pendingLocationLoad, geo.position?.lat, geo.position?.lng]);
+  }, [pendingLocationLoad, geo.position?.lat, geo.position?.lng, geo.error]);
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     const latitude = Number(lat);
     const longitude = Number(lng);
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+    if (
+      lat.trim() === '' || lng.trim() === '' ||
+      !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+      latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180
+    ) {
       setError('Enter valid latitude and longitude values.');
       return;
     }

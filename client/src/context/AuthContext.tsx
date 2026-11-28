@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, getToken, setToken } from '../lib/api';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ApiError, api, getToken, setToken } from '../lib/api';
 import type { Preferences, User } from '../types';
 
 type AuthContextValue = {
@@ -17,8 +17,10 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(Boolean(getToken()));
+  const sessionVersion = useRef(0);
 
   const refresh = useCallback(async () => {
+    const version = sessionVersion.current;
     if (!getToken()) {
       setUser(null);
       setLoading(false);
@@ -26,12 +28,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     try {
       const result = await api.me();
-      setUser(result.user);
-    } catch {
-      setToken(null);
-      setUser(null);
+      if (version === sessionVersion.current) setUser(result.user);
+    } catch (error) {
+      // A temporary network/server failure must not destroy a valid session.
+      if (error instanceof ApiError && error.status === 401) {
+        setToken(null);
+        if (version === sessionVersion.current) setUser(null);
+      }
     } finally {
-      setLoading(false);
+      if (version === sessionVersion.current) setLoading(false);
     }
   }, []);
 
@@ -41,19 +46,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const result = await api.login({ email, password });
+    sessionVersion.current += 1;
     setToken(result.token);
     setUser(result.user);
+    setLoading(false);
   }, []);
 
   const register = useCallback(async (name: string, email: string, password: string) => {
     const result = await api.register({ name, email, password });
+    sessionVersion.current += 1;
     setToken(result.token);
     setUser(result.user);
+    setLoading(false);
   }, []);
 
   const logout = useCallback(() => {
+    sessionVersion.current += 1;
     setToken(null);
     setUser(null);
+    setLoading(false);
   }, []);
 
   const savePreferences = useCallback(async (preferences: Partial<Preferences>) => {

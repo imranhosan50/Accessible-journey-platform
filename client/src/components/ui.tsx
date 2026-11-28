@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { cloneElement, isValidElement, useId, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { AlertCircle, CheckCircle2, Info, LoaderCircle } from 'lucide-react';
 
 export function Card({ children, className = '', style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
@@ -108,15 +108,27 @@ export function Field({
   required?: boolean;
   children: ReactNode;
 }) {
+  const id = useId();
+  const labelId = `${id}-label`;
+  let control = children;
+  if (isValidElement(children)) {
+    const element = children as ReactElement<Record<string, unknown>>;
+    const isNativeControl =
+      typeof element.type === 'string' && ['input', 'select', 'textarea'].includes(element.type);
+    control = cloneElement(element, {
+      ...(element.props.id ? {} : { id }),
+      ...(required && isNativeControl ? { required: true, 'aria-required': true } : {})
+    });
+  }
   return (
-    <label className="field">
-      <span className="field-label">
+    <div className="field" role="group" aria-labelledby={labelId}>
+      <span className="field-label" id={labelId}>
         {label}{required && <span className="required" aria-hidden="true"> *</span>}
       </span>
-      {children}
+      {control}
       {hint && <span className="field-hint">{hint}</span>}
       {error && <span className="field-error" role="alert">{error}</span>}
-    </label>
+    </div>
   );
 }
 

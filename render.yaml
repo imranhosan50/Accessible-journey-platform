@@ -1,0 +1,76 @@
+# Render Blueprint for ClearPath: ONE web service serves the Express API and the
+# built Vite client from client/dist in the same Node process. Deploy from the
+# repository root; no separate static site is needed.
+#
+# IMPORTANT: after the first deploy Render generates the live URL. Replace the
+# CLIENT_URL placeholder below with that REAL URL and redeploy (or update it in
+# the Render dashboard). CORS allows explicit origins only; "*" is rejected.
+#
+# Secrets are marked sync: false and must be supplied in the Render dashboard.
+# This file contains no real credentials. See DEPLOYMENT.md for manual steps.
+
+services:
+  - type: web
+    name: clearpath
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      # Node 22 is also pinned in .nvmrc; this makes the Blueprint explicit.
+      - key: NODE_VERSION
+        value: '22'
+      - key: NODE_ENV
+        value: production
+      # Render injects PORT automatically. The server reads process.env.PORT.
+      - key: TRUST_PROXY
+        value: '1'
+      # REPLACE this placeholder with the URL Render gives you after deploy.
+      # It must match the real browser origin, or CORS/auth will fail.
+      - key: CLIENT_URL
+        value: https://clearpath.onrender.com
+      # Empty means same-origin API calls. Set a full API URL ONLY for a split
+      # client/API deployment (Vite reads this at BUILD time).
+      - key: VITE_API_URL
+        value: ''
+      # Secrets: set in the Render dashboard, never in this file.
+      # JWT_SECRET must be unique, >= 32 chars, and contain no placeholder words.
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      # Use a real MongoDB URI. ALLOW_JSON_STORE=true is ONLY for a temporary
+      # single-instance preview; the JSON store is not durable on Render's disk.
+      - key: MONGODB_URI
+        sync: false
+      - key: ALLOW_JSON_STORE
+        value: 'false'
+
+      # Optional integrations. Leave unset until you have real keys; the app
+      # reports them as unavailable rather than faking live data.
+      - key: GOOGLE_MAPS_API_KEY
+        sync: false
+      - key: GOOGLE_MAPS_BROWSER_KEY
+        sync: false
+      - key: OPENWEATHERMAP_API_KEY
+        sync: false
+      - key: OPENWEATHERMAP_ONECALL_ENABLED
+        value: 'false'
+      - key: AI_PROVIDER
+        value: none
+      - key: AI_API_URL
+        value: ''
+      - key: AI_API_KEY
+        sync: false
+      - key: VOICE_PROVIDER
+        value: none
+      - key: WEB_PUSH_PUBLIC_KEY
+        sync: false
+
+      # Upload defaults. Render's filesystem is ephemeral: photos stored here
+      # are temporary unless you mount a persistent disk or use object storage.
+      - key: UPLOAD_DIR
+        value: server/uploads
+      - key: MAX_PHOTO_BYTES
+        value: '5242880'

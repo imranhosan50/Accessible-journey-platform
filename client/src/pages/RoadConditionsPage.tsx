@@ -64,7 +64,7 @@ export function RoadConditionsPage() {
             <option value="">All categories</option>
             {REPORT_CATEGORIES.map((item) => <option key={item} value={item}>{REPORT_CATEGORY_LABELS[item]}</option>)}
           </select>
-          <button className="btn btn-outline btn-sm" onClick={() => void load()}><RefreshCw size={15} /> Refresh</button>
+          <button className="btn btn-outline btn-sm" onClick={() => void load()} disabled={loading}><RefreshCw size={15} /> Refresh</button>
           <Link className="btn btn-primary btn-sm" to="/report">Report a problem</Link>
         </div>
       </Card>

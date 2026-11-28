@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Camera, CheckCircle2, FilePlus2, LocateFixed, MapPin, X } from 'lucide-react';
 import { REPORT_CATEGORIES, REPORT_CATEGORY_LABELS } from '@clearpath/shared';
@@ -23,16 +23,27 @@ export function ReportPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<Report | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+  const clearFileInput = () => {
+    if (fileRef.current) fileRef.current.value = '';
+  };
 
   const handlePhoto = (file: File | undefined) => {
     if (!file) return;
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setPhoto(null);
+      setPreview(null);
+      clearFileInput();
       setError('Choose a JPEG, PNG or WebP image.');
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
+      setPhoto(null);
+      setPreview(null);
+      clearFileInput();
       setError('Photos must be smaller than 5 MB.');
       return;
     }
@@ -70,8 +81,10 @@ export function ReportPage() {
       });
       setCreated(result.report);
       setDescription('');
+      setAddress('');
       setPhoto(null);
       setPreview(null);
+      clearFileInput();
       notify('Report submitted. It is pending review and is not yet verified.', 'success');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Report could not be submitted.');
@@ -144,13 +157,19 @@ export function ReportPage() {
             <Field label="Photo" hint="JPEG, PNG or WebP up to 5 MB. Photos are stored on the server if the API is available.">
               <div className="upload-zone">
                 <Camera size={22} aria-hidden="true" />
-                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => handlePhoto(event.target.files?.[0])} aria-label="Upload a photo of the problem" />
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(event) => handlePhoto(event.target.files?.[0])}
+                  aria-label="Upload a photo of the problem"
+                />
               </div>
             </Field>
             {preview && (
               <div className="photo-preview">
                 <img src={preview} alt="Preview of the selected road problem photo" />
-                <button className="btn btn-ghost btn-sm" type="button" onClick={() => { setPhoto(null); setPreview(null); }}><X size={14} /> Remove photo</button>
+                <button className="btn btn-ghost btn-sm" type="button" onClick={() => { setPhoto(null); setPreview(null); clearFileInput(); }}><X size={14} /> Remove photo</button>
               </div>
             )}
 

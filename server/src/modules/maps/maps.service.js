@@ -31,10 +31,16 @@ const asPlace = (place) =>
   typeof place === 'string' ? place : `${place.lat},${place.lng}`;
 
 async function googleJson(url) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
+  let response;
+  try {
+    response = await fetch(url, { signal: AbortSignal.timeout(10000) });
+  } catch {
+    throw serviceUnavailable('The map provider is unavailable right now.');
+  }
   const data = await response.json().catch(() => ({}));
   if (!response.ok || data.status === 'REQUEST_DENIED' || data.status === 'INVALID_REQUEST') {
-    throw serviceUnavailable(data.error_message || 'Google Maps could not complete that request.');
+    console.warn('[ClearPath] Google Maps request failed:', data.status, data.error_message || '');
+    throw serviceUnavailable('Google Maps could not complete that request.');
   }
   if (data.status === 'ZERO_RESULTS') return null;
   if (data.status !== 'OK') throw serviceUnavailable('No route could be calculated right now.');
@@ -61,9 +67,10 @@ export async function getDirections(input) {
   const data = await googleJson(url.toString());
   if (!data) return { routes: [], accessibility: accessibilitySummary(input.preferences, []) };
 
-  const routes = data.routes.map((route, index) => {
-    const steps = route.legs.flatMap((leg) =>
-      leg.steps.map((step) => ({
+  const routes = (Array.isArray(data.routes) ? data.routes : []).map((route, index) => {
+    const legs = Array.isArray(route.legs) ? route.legs : [];
+    const steps = legs.flatMap((leg) =>
+      (Array.isArray(leg.steps) ? leg.steps : []).map((step) => ({
         instruction: stripHtml(step.html_instructions),
         distance: step.distance?.text || '',
         duration: step.duration?.text || ''
@@ -132,12 +139,13 @@ export async function geocodeAddress(address) {
   url.searchParams.set('address', address);
   url.searchParams.set('key', env.googleMapsApiKey);
   const data = await googleJson(url.toString());
-  if (!data) return null;
+  const first = Array.isArray(data?.results) ? data.results[0] : null;
+  if (!data || !first?.geometry?.location) return null;
   return {
-    formattedAddress: data.results[0].formatted_address,
+    formattedAddress: first.formatted_address || address,
     location: {
-      lat: data.results[0].geometry.location.lat,
-      lng: data.results[0].geometry.location.lng
+      lat: first.geometry.location.lat,
+      lng: first.geometry.location.lng
     }
   };
 }

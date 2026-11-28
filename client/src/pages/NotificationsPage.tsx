@@ -23,10 +23,15 @@ export function NotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
 
   const load = () => {
+    setLoading(true);
     api.notifications()
-      .then((result) => setItems(result.notifications))
+      .then((result) => {
+        setItems(result.notifications);
+        setError(null);
+      })
       .catch((caught: Error) => setError(caught.message))
       .finally(() => setLoading(false));
   };
@@ -55,22 +60,26 @@ export function NotificationsPage() {
       notify('Web push is not configured on the server.', 'error');
       return;
     }
+    setPushBusy(true);
     try {
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') {
         notify('Notification permission was not granted.', 'error');
         return;
       }
-      const registration = await navigator.serviceWorker.ready;
+      const registration = await navigator.serviceWorker.register('/sw.js').catch(() => null)
+        .then(() => navigator.serviceWorker.ready);
       const existing = await registration.pushManager.getSubscription();
       const subscription = existing || await registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(config.integrations.webPush.publicKey)
       });
       await api.subscribePush(subscription as unknown as PushSubscription);
-      notify('Push subscription saved on the server.', 'success');
+      notify('Subscription saved. Delivery also needs a server-side sender, which is not enabled in this build.', 'info');
     } catch (caught) {
       notify(caught instanceof Error ? caught.message : 'Push subscription failed.', 'error');
+    } finally {
+      setPushBusy(false);
     }
   };
 
@@ -94,16 +103,29 @@ export function NotificationsPage() {
         <div className="row">
           <span className="muted small"><Bell size={15} /> Filter</span>
           {(['all', 'unread', 'demo'] as const).map((option) => (
-            <button key={option} className={`chip-button ${filter === option ? 'selected' : ''}`} onClick={() => setFilter(option)}>
+            <button
+              key={option}
+              className={`chip-button ${filter === option ? 'selected' : ''}`}
+              aria-pressed={filter === option}
+              onClick={() => setFilter(option)}
+            >
               {option === 'all' ? 'All' : option === 'unread' ? 'Unread' : 'Demo records'}
             </button>
           ))}
-          <button className="btn btn-outline btn-sm" onClick={subscribe} disabled={!user || !config?.integrations.webPush.configured}>
-            <BellRing size={15} /> Enable push
+          <button
+            className="btn btn-outline btn-sm"
+            onClick={subscribe}
+            disabled={!user || !config?.integrations.webPush.configured || pushBusy}
+          >
+            <BellRing size={15} /> {pushBusy ? 'Saving…' : 'Enable push'}
           </button>
-          <button className="btn btn-outline btn-sm" onClick={load}><CheckCheck size={15} /> Refresh</button>
+          <button className="btn btn-outline btn-sm" onClick={load} disabled={loading}><CheckCheck size={15} /> Refresh</button>
         </div>
-        {!config?.integrations.webPush.configured && <p className="muted small" style={{ marginTop: 10 }}>Push delivery is not configured. Set <code>WEB_PUSH_PUBLIC_KEY</code> and a server VAPID private key to activate it.</p>}
+        <p className="muted small" style={{ marginTop: 10 }}>
+          {config?.integrations.webPush.configured
+            ? 'The browser can receive push messages, but this build has no server-side sender. Subscriptions are stored only for future delivery.'
+            : 'Push delivery is not configured. Set WEB_PUSH_PUBLIC_KEY and a matching server VAPID key to enable subscriptions.'}
+        </p>
       </Card>
 
       {error && <StatePanel kind="error" title="Notifications could not be loaded" description={error} />}

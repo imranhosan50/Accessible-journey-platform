@@ -5,6 +5,12 @@ import { api } from '../lib/api';
 
 type Detection = { label: string; category: string; confidence: number | null };
 
+const formatConfidence = (value: number | null) => {
+  if (value === null || !Number.isFinite(value)) return 'Confidence unavailable';
+  const percent = value <= 1 ? value * 100 : value;
+  return `${Math.round(Math.max(0, Math.min(100, percent)))}% confidence`;
+};
+
 export function AiPage() {
   const [status, setStatus] = useState<{ configured: boolean; status: string; note: string } | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -12,10 +18,18 @@ export function AiPage() {
   const [detections, setDetections] = useState<Detection[]>([]);
   const [resultStatus, setResultStatus] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [statusLoading, setStatusLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const refreshStatus = () => {
-    api.aiStatus().then(setStatus).catch((caught: Error) => setError(caught.message));
+    setStatusLoading(true);
+    api.aiStatus()
+      .then((result) => {
+        setStatus(result);
+        setError(null);
+      })
+      .catch((caught: Error) => setError(caught.message))
+      .finally(() => setStatusLoading(false));
   };
 
   useEffect(refreshStatus, []);
@@ -85,7 +99,7 @@ export function AiPage() {
             <button className="btn btn-primary" onClick={() => void analyze()} disabled={!image || loading || !status?.configured}>
               {loading ? 'Analysing…' : <><ScanSearch size={17} /> Analyse image</>}
             </button>
-            <button className="btn btn-outline btn-sm" onClick={refreshStatus}><RefreshCw size={15} /> Refresh status</button>
+            <button className="btn btn-outline btn-sm" onClick={refreshStatus} disabled={statusLoading}><RefreshCw size={15} /> {statusLoading ? 'Checking…' : 'Refresh status'}</button>
           </div>
           {!status?.configured && (
             <p className="muted small" style={{ marginTop: 12 }}>Analysis is disabled until <code>AI_API_URL</code> and <code>AI_PROVIDER</code> are configured with a tested provider.</p>
@@ -106,7 +120,7 @@ export function AiPage() {
               <div className="list">
                 {detections.map((item, index) => (
                   <div className="list-item" key={index}>
-                    <div><strong>{item.label}</strong><p>{item.category} · {item.confidence !== null ? `${Math.round(item.confidence * 100)}% confidence` : 'Confidence unavailable'}</p></div>
+                    <div><strong>{item.label}</strong><p>{item.category} · {formatConfidence(item.confidence)}</p></div>
                     <Badge tone="amber">Review</Badge>
                   </div>
                 ))}

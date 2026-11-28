@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Crosshair, ExternalLink, LocateFixed, MapPin, Radio, ShieldAlert } from 'lucide-react';
 import { MapPanel } from '../components/MapPanel';
 import { Alert, Badge, Card, Field, SectionHeader, StatePanel } from '../components/ui';
@@ -9,6 +10,8 @@ export function LocationPage() {
   const geo = useGeolocation();
   const { online } = useApp();
   const position = geo.position;
+  const [destination, setDestination] = useState('');
+  const [destinationError, setDestinationError] = useState<string | null>(null);
 
   const statusCopy: Record<string, { title: string; body: string }> = {
     idle: { title: 'Location not requested', body: 'ClearPath asks for permission before reading your device position. Nothing is shown until you choose to share it.' },
@@ -63,15 +66,26 @@ export function LocationPage() {
 
           <Card>
             <SectionHeader eyebrow="Destination" title="Navigate from here" description="Open Google Maps walking directions using your confirmed coordinates." />
-            <Field label="Where do you want to go?">
-              <input className="input" id="location-destination" placeholder="Place name or address" />
+            <Field label="Where do you want to go?" required error={destinationError || undefined}>
+              <input
+                className="input"
+                value={destination}
+                onChange={(event) => {
+                  setDestination(event.target.value);
+                  if (destinationError) setDestinationError(null);
+                }}
+                placeholder="Place name or address"
+              />
             </Field>
             <button
               className="btn btn-primary"
               type="button"
               onClick={() => {
-                const value = (document.getElementById('location-destination') as HTMLInputElement)?.value.trim();
-                if (!value) return;
+                const value = destination.trim();
+                if (!value) {
+                  setDestinationError('Enter a place or address to open directions.');
+                  return;
+                }
                 window.open(googleMapsUrl(value, position ? { lat: position.lat, lng: position.lng } : undefined), '_blank', 'noreferrer');
               }}
             >

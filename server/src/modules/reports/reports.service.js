@@ -11,8 +11,13 @@ import { store } from '../../repositories/store.js';
 const photoSchema = z.object({
   name: z.string().max(180).optional().default('photo'),
   mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
-  data: z.string().min(100).max(8_000_000)
+  data: z.string().min(100).max(Math.ceil(env.maxPhotoBytes * 1.4))
 });
+
+const isSaneDate = (value) => {
+  const time = Date.parse(value);
+  return !Number.isNaN(time) && time >= Date.UTC(2000, 0, 1) && time <= Date.now() + 24 * 60 * 60 * 1000;
+};
 
 export const createReportSchema = z.object({
   category: z.string().refine(isReportCategory, 'Choose a supported problem category.'),
@@ -20,7 +25,7 @@ export const createReportSchema = z.object({
   address: z.string().trim().max(240).optional().default(''),
   latitude: z.coerce.number().min(-90).max(90).optional(),
   longitude: z.coerce.number().min(-180).max(180).optional(),
-  reportedAt: z.string().refine((value) => !Number.isNaN(Date.parse(value)), 'Enter a valid date and time.'),
+  reportedAt: z.string().refine(isSaneDate, 'Enter a valid date and time.'),
   photo: photoSchema.optional()
 }).refine(
   (value) => (value.latitude === undefined) === (value.longitude === undefined),
@@ -31,8 +36,8 @@ export const createReportSchema = z.object({
 );
 
 export const listReportsSchema = z.object({
-  lat: z.coerce.number().min(-90).max(90).optional(),
-  lng: z.coerce.number().min(-180).max(180).optional(),
+  lat: z.string().optional().transform((value) => (value === '' || value === undefined ? undefined : Number(value))).pipe(z.number().min(-90).max(90).optional()),
+  lng: z.string().optional().transform((value) => (value === '' || value === undefined ? undefined : Number(value))).pipe(z.number().min(-180).max(180).optional()),
   radiusKm: z.coerce.number().min(0.1).max(50).optional().default(10),
   status: z.string().refine((value) => !value || isReportStatus(value)).optional(),
   category: z.string().refine((value) => !value || isReportCategory(value)).optional(),
@@ -49,6 +54,12 @@ const extensions = {
   'image/webp': 'webp'
 };
 
+function hasImageSignature(buffer, mimeType) {
+  if (mimeType === 'image/jpeg') return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  if (mimeType === 'image/png') return buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  return buffer.subarray(0, 4).toString() === 'RIFF' && buffer.subarray(8, 12).toString() === 'WEBP';
+}
+
 async function savePhoto(photo) {
   if (!photo) return null;
   const compact = photo.data.replace(/\s/g, '');
@@ -57,31 +68,39 @@ async function savePhoto(photo) {
   if (!buffer.length || buffer.length > env.maxPhotoBytes) {
     throw badRequest(`Photos must be smaller than ${Math.round(env.maxPhotoBytes / 1024 / 1024)} MB.`);
   }
+  if (!hasImageSignature(buffer, photo.mimeType)) {
+    throw badRequest('The photo does not match its declared image type.');
+  }
   await fs.mkdir(env.uploadDir, { recursive: true });
   const fileName = `${slugId('img')}.${extensions[photo.mimeType]}`;
-  await fs.writeFile(path.join(env.uploadDir, fileName), buffer);
-  return `/uploads/${fileName}`;
+  const filePath = path.join(env.uploadDir, fileName);
+  await fs.writeFile(filePath, buffer);
+  return { url: `/uploads/${fileName}`, filePath };
 }
 
 export async function createReport(input, user) {
-  const photoUrl = await savePhoto(input.photo);
-  const report = await store.createReport({
-    reporterId: user?.id || null,
-    reporterType: user ? 'user' : 'guest',
-    category: input.category,
-    description: input.description,
-    reportedAt: input.reportedAt,
-    photoUrl,
-    location: {
-      address: input.address || '',
-      coordinates:
-        input.latitude !== undefined
-          ? { lat: input.latitude, lng: input.longitude }
-          : null
-    },
-    status: 'pending'
-  });
-  return report;
+  const saved = await savePhoto(input.photo);
+  try {
+    return await store.createReport({
+      reporterId: user?.id || null,
+      reporterType: user ? 'user' : 'guest',
+      category: input.category,
+      description: input.description,
+      reportedAt: input.reportedAt,
+      photoUrl: saved?.url || null,
+      location: {
+        address: input.address || '',
+        coordinates:
+          input.latitude !== undefined
+            ? { lat: input.latitude, lng: input.longitude }
+            : null
+      },
+      status: 'pending'
+    });
+  } catch (error) {
+    if (saved) await fs.unlink(saved.filePath).catch(() => {});
+    throw error;
+  }
 }
 
 export async function listReports(filters) {
@@ -105,7 +124,8 @@ export async function getReport(id) {
 }
 
 export async function updateReportStatus(id, status, moderatorId) {
-  const report = await getReport(id);
+  const report = await store.findReportForUpdate(id);
+  if (!report) throw notFound('That report does not exist.');
   const updated = await store.updateReport(id, {
     status,
     verifiedBy: status === 'pending' ? null : moderatorId

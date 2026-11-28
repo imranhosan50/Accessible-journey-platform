@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+
 export function publicUser(user) {
   if (!user) return null;
   return {
@@ -11,8 +13,7 @@ export function publicUser(user) {
 }
 
 export function slugId(prefix = 'id') {
-  const random = Math.random().toString(36).slice(2, 10);
-  return `${prefix}_${Date.now().toString(36)}_${random}`;
+  return `${prefix}_${Date.now().toString(36)}_${randomBytes(6).toString('hex')}`;
 }
 
 export function cleanText(value) {

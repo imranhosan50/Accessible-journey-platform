@@ -6,9 +6,13 @@ import { getWeather, unavailableWeather } from './weather.service.js';
 
 const router = Router();
 
+const coordinate = (min, max) => z.string().optional()
+  .transform((value) => (value === '' || value === undefined ? undefined : Number(value)))
+  .pipe(z.number().min(min).max(max).optional());
+
 const querySchema = z.object({
-  lat: z.coerce.number().min(-90).max(90).optional(),
-  lng: z.coerce.number().min(-180).max(180).optional()
+  lat: coordinate(-90, 90),
+  lng: coordinate(-180, 180)
 });
 
 router.get('/', validate(querySchema, 'query'), asyncHandler(async (req, res) => {

@@ -8,6 +8,7 @@ import { LocationPage } from './pages/LocationPage';
 import { NavigationPage } from './pages/NavigationPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { ReportDetailPage } from './pages/ReportDetailPage';
 import { ReportPage } from './pages/ReportPage';
 import { ResourcesPage } from './pages/ResourcesPage';
 import { RoadConditionsPage } from './pages/RoadConditionsPage';
@@ -26,6 +27,7 @@ export default function App() {
         <Route path="weather" element={<WeatherPage />} />
         <Route path="location" element={<LocationPage />} />
         <Route path="conditions" element={<RoadConditionsPage />} />
+        <Route path="conditions/:id" element={<ReportDetailPage />} />
         <Route path="report" element={<ReportPage />} />
         <Route path="ai" element={<AiPage />} />
         <Route path="resources" element={<ResourcesPage />} />

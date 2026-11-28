@@ -10,7 +10,7 @@ import type {
   WheelchairResource
 } from '../types';
 
-const API_BASE = import.meta.env.VITE_API_URL || '';
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
 export class ApiError extends Error {
   code: string;
@@ -25,13 +25,26 @@ export class ApiError extends Error {
   }
 }
 
+// localStorage can throw in private/sandboxed browsing contexts. Sessions then
+// stay in memory for the current page instead of crashing the whole app.
+let memoryToken: string | null = null;
+
 export function getToken() {
-  return localStorage.getItem('clearpath_token');
+  try {
+    return window.localStorage.getItem('clearpath_token') ?? memoryToken;
+  } catch {
+    return memoryToken;
+  }
 }
 
 export function setToken(token: string | null) {
-  if (token) localStorage.setItem('clearpath_token', token);
-  else localStorage.removeItem('clearpath_token');
+  memoryToken = token;
+  try {
+    if (token) window.localStorage.setItem('clearpath_token', token);
+    else window.localStorage.removeItem('clearpath_token');
+  } catch {
+    // In-memory session only.
+  }
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
